@@ -1,0 +1,9 @@
+# Raw measurement data (publish on Zenodo instead of Git)
+data/
+# JMeter / runtime artifacts
+*.log
+*.jtl
+*.properties
+# Never commit secrets
+.env
+*.key

@@ -1,0 +1,109 @@
+Data: 50000 baris orders dan payments
+
+=== GET /orders (member)
+SELECT * FROM orders WHERE member_id = 'member-uji' ORDER BY created_at DESC LIMIT 200
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=857.68..858.18 rows=200 width=327) (actual time=0.242..0.257 rows=200 loops=1)
+   ->  Sort  (cost=857.68..858.44 rows=302 width=327) (actual time=0.241..0.247 rows=200 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: quicksort  Memory: 177kB
+         ->  Bitmap Heap Scan on orders  (cost=6.63..845.24 rows=302 width=327) (actual time=0.032..0.077 rows=300 loops=1)
+               Recheck Cond: (member_id = 'member-uji'::text)
+               Heap Blocks: exact=14
+               ->  Bitmap Index Scan on idx_orders_member  (cost=0.00..6.56 rows=302 width=0) (actual time=0.027..0.027 rows=300 loops=1)
+                     Index Cond: (member_id = 'member-uji'::text)
+ Planning Time: 0.923 ms
+ Execution Time: 0.377 ms
+(11 rows)
+
+
+=== GET /orders (admin, per toko)
+SELECT * FROM orders WHERE store_id = 'store_joara' ORDER BY created_at DESC LIMIT 200
+                                                       QUERY PLAN                                                        
+-------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=3982.59..3983.09 rows=200 width=327) (actual time=13.637..13.654 rows=200 loops=1)
+   ->  Sort  (cost=3982.59..4045.33 rows=25095 width=327) (actual time=13.635..13.643 rows=200 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: top-N heapsort  Memory: 126kB
+         ->  Seq Scan on orders  (cost=0.00..2898.00 rows=25095 width=327) (actual time=0.005..8.789 rows=25000 loops=1)
+               Filter: (store_id = 'store_joara'::text)
+               Rows Removed by Filter: 25000
+ Planning Time: 0.909 ms
+ Execution Time: 13.782 ms
+(9 rows)
+
+
+=== GET /orders (superadmin, semua)
+SELECT * FROM orders ORDER BY created_at DESC LIMIT 200
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4838.29..4861.29 rows=200 width=327) (actual time=9.661..12.215 rows=200 loops=1)
+   ->  Gather Merge  (cost=4838.29..8220.67 rows=29412 width=327) (actual time=9.659..12.201 rows=200 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         ->  Sort  (cost=3838.28..3911.81 rows=29412 width=327) (actual time=7.515..7.524 rows=191 loops=2)
+               Sort Key: created_at DESC
+               Sort Method: top-N heapsort  Memory: 126kB
+               Worker 0:  Sort Method: top-N heapsort  Memory: 126kB
+               ->  Parallel Seq Scan on orders  (cost=0.00..2567.12 rows=29412 width=327) (actual time=0.005..3.302 rows=25000 loops=2)
+ Planning Time: 0.872 ms
+ Execution Time: 12.415 ms
+(11 rows)
+
+
+=== GET /orders/:id (pembanding, primary key)
+SELECT * FROM orders WHERE id = 'SEED777'
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Index Scan using orders_pkey on orders  (cost=0.41..8.43 rows=1 width=327) (actual time=0.034..0.035 rows=1 loops=1)
+   Index Cond: (id = 'SEED777'::text)
+ Planning Time: 0.973 ms
+ Execution Time: 0.122 ms
+(4 rows)
+
+
+=== POST /payments/decode: cari qr_string
+SELECT * FROM payments WHERE qr_string = '00020101021226SEEDQR0000049999' ORDER BY created_at DESC LIMIT 1
+                                                    QUERY PLAN                                                     
+-------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1512.01..1512.02 rows=1 width=110) (actual time=5.104..5.110 rows=1 loops=1)
+   ->  Sort  (cost=1512.01..1512.02 rows=1 width=110) (actual time=5.103..5.109 rows=1 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: quicksort  Memory: 25kB
+         ->  Seq Scan on payments  (cost=0.00..1512.00 rows=1 width=110) (actual time=5.064..5.070 rows=1 loops=1)
+               Filter: (qr_string = '00020101021226SEEDQR0000049999'::text)
+               Rows Removed by Filter: 49999
+ Planning Time: 0.817 ms
+ Execution Time: 5.173 ms
+(9 rows)
+
+
+=== expireOldPayments() global (dipanggil decode)
+UPDATE payments SET status='expired', updated_at=now() WHERE status='pending' AND expires_at <= now()
+                                                     QUERY PLAN                                                     
+--------------------------------------------------------------------------------------------------------------------
+ Update on payments  (cost=0.00..1803.90 rows=0 width=0) (actual time=152.962..152.971 rows=0 loops=1)
+   ->  Seq Scan on payments  (cost=0.00..1803.90 rows=16762 width=46) (actual time=0.011..6.665 rows=16667 loops=1)
+         Filter: ((status = 'pending'::text) AND (expires_at <= now()))
+         Rows Removed by Filter: 33333
+ Planning Time: 0.604 ms
+ Execution Time: 153.167 ms
+(6 rows)
+
+
+=== GET /payments/order/:id (pembanding, ada index)
+SELECT * FROM payments WHERE order_id = 'SEED777' ORDER BY created_at DESC LIMIT 1
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.45..8.45 rows=1 width=110) (actual time=0.077..0.082 rows=1 loops=1)
+   ->  Sort  (cost=8.45..8.45 rows=1 width=110) (actual time=0.076..0.080 rows=1 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: quicksort  Memory: 25kB
+         ->  Index Scan using idx_payments_order on payments  (cost=0.42..8.44 rows=1 width=110) (actual time=0.043..0.047 rows=1 loops=1)
+               Index Cond: (order_id = 'SEED777'::text)
+ Planning Time: 0.864 ms
+ Execution Time: 0.134 ms
+(8 rows)
+
+
